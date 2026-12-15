@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/shift-sec-ai/shiftsec-collector/internal/contract"
+	"github.com/shift-sec/shiftsec-collector/internal/contract"
 )
 
 // Collect reads inventory under SHIFTSEC_HOST_ROOT, which defaults to /.

@@ -7,7 +7,7 @@ import (
 	"sync"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
-	bundle "github.com/shift-sec-ai/shiftsec-collector/contract"
+	bundle "github.com/shift-sec/shiftsec-collector/contract"
 )
 
 // Kind identifies a contract message.

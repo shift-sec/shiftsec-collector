@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/shift-sec-ai/shiftsec-collector/internal/contract"
+	"github.com/shift-sec/shiftsec-collector/internal/contract"
 )
 
 type Builder struct {

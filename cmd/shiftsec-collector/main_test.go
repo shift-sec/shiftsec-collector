@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shift-sec-ai/shiftsec-collector/internal/contract"
-	"github.com/shift-sec-ai/shiftsec-collector/internal/snapshot"
+	"github.com/shift-sec/shiftsec-collector/internal/contract"
+	"github.com/shift-sec/shiftsec-collector/internal/snapshot"
 )
 
 func TestRunHeartbeatsAtStartupAndEveryTenMinutes(t *testing.T) {

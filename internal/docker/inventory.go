@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/shift-sec-ai/shiftsec-collector/internal/contract"
+	"github.com/shift-sec/shiftsec-collector/internal/contract"
 )
 
 const responseTimeout = 10 * time.Second

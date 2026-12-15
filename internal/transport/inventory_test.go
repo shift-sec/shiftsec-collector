@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shift-sec-ai/shiftsec-collector/internal/contract"
+	"github.com/shift-sec/shiftsec-collector/internal/contract"
 )
 
 func TestSendInventoryRetriesOriginalSnapshot(t *testing.T) {
