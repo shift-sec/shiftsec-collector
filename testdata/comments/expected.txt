@@ -1,0 +1,11 @@
+Copy comments.go.txt to lintfixture/comments.go in a disposable checkout.
+From the module root, run golangci-lint v2.5.0 with the CI configuration.
+
+golangci-lint run --config .golangci.yml ./lintfixture
+
+Expected exit status 1
+comments.go:4  gocritic (commentedOutCode)
+comments.go:8  godox (TODO)
+comments.go:10 no finding
+
+Delete lines 4 through 9 and repeat the command. Expect exit status 0 and no findings.

@@ -91,7 +91,7 @@ jobs:
           go-version-file: candidate/go.mod
           cache: false
 
-      - name: Check formatting, vet and tests
+      - name: Check formatting and run go vet
         if: steps.module.outputs.present == 'true'
         working-directory: candidate
         run: |
@@ -102,7 +102,22 @@ jobs:
             exit 1
           fi
           go vet ./...
-          go test ./...
+
+      - name: Lint Go comments
+        if: steps.module.outputs.present == 'true'
+        working-directory: candidate
+        env:
+          LINT_VERSION: v2.5.0
+        run: |
+          archive="golangci-lint-${LINT_VERSION#v}-linux-amd64"
+          curl -fsSL "https://github.com/golangci/golangci-lint/releases/download/$LINT_VERSION/$archive.tar.gz" |
+            tar -xz -C "$RUNNER_TEMP" "$archive/golangci-lint"
+          "$RUNNER_TEMP/$archive/golangci-lint" run --config .golangci.yml ./...
+
+      - name: Run Go tests
+        if: steps.module.outputs.present == 'true'
+        working-directory: candidate
+        run: go test ./...
 
       - name: Build static binaries for linux/amd64 and linux/arm64
         if: steps.module.outputs.present == 'true'
