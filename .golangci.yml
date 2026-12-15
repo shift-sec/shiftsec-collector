@@ -7,6 +7,7 @@ linters:
     - godox
   settings:
     gocritic:
+      disable-all: true
       enabled-checks:
         - commentedOutCode
     godox:
