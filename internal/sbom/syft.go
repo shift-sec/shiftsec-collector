@@ -10,8 +10,8 @@ import (
 	"github.com/anchore/syft/syft"
 	"github.com/anchore/syft/syft/pkg"
 	"github.com/anchore/syft/syft/source"
-	"github.com/shift-sec-ai/shiftsec-collector/internal/contract"
-	"github.com/shift-sec-ai/shiftsec-collector/internal/docker"
+	"github.com/shift-sec/shiftsec-collector/internal/contract"
+	"github.com/shift-sec/shiftsec-collector/internal/docker"
 	_ "modernc.org/sqlite" // Registers the SQLite driver used by the RPM cataloger.
 )
 

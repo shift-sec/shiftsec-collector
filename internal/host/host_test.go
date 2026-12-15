@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/shift-sec-ai/shiftsec-collector/internal/contract"
+	"github.com/shift-sec/shiftsec-collector/internal/contract"
 )
 
 func TestCollectDistributions(t *testing.T) {

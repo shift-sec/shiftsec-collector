@@ -15,7 +15,7 @@ import (
 
 	"github.com/anchore/syft/syft/pkg"
 	"github.com/anchore/syft/syft/source/directorysource"
-	"github.com/shift-sec-ai/shiftsec-collector/internal/contract"
+	"github.com/shift-sec/shiftsec-collector/internal/contract"
 )
 
 func TestPackageMapping(t *testing.T) {

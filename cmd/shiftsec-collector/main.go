@@ -12,12 +12,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/shift-sec-ai/shiftsec-collector/internal/contract"
-	"github.com/shift-sec-ai/shiftsec-collector/internal/docker"
-	"github.com/shift-sec-ai/shiftsec-collector/internal/host"
-	"github.com/shift-sec-ai/shiftsec-collector/internal/sbom"
-	"github.com/shift-sec-ai/shiftsec-collector/internal/snapshot"
-	"github.com/shift-sec-ai/shiftsec-collector/internal/transport"
+	"github.com/shift-sec/shiftsec-collector/internal/contract"
+	"github.com/shift-sec/shiftsec-collector/internal/docker"
+	"github.com/shift-sec/shiftsec-collector/internal/host"
+	"github.com/shift-sec/shiftsec-collector/internal/sbom"
+	"github.com/shift-sec/shiftsec-collector/internal/snapshot"
+	"github.com/shift-sec/shiftsec-collector/internal/transport"
 )
 
 const (
