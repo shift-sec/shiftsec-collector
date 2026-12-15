@@ -1,0 +1,12 @@
+package comments
+
+func retryDelay(attempt int) int {
+	// if attempt > 10 {
+	// 	return 60
+	// }
+
+	// TODO: Cap the delay at one minute.
+
+	// The first attempt is numbered zero by the scheduler.
+	return 1 << attempt
+}
