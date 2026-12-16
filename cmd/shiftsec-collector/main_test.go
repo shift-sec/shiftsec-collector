@@ -75,10 +75,24 @@ func TestSendHeartbeatRejectsInvalidCollectorMetadata(t *testing.T) {
 	}
 }
 
-func TestHeartbeatIncludesLastSnapshotID(t *testing.T) {
+func TestMessageVersionsAndLastSnapshotID(t *testing.T) {
+	original := version
+	defer func() { version = original }()
+	for _, want := range []string{"0.1.0-dev", "0.1.0", "0.1.1"} {
+		t.Run(want, func(t *testing.T) {
+			if want != "0.1.0-dev" {
+				version = want
+			}
+			collector := collectorMetadata()
+			collector.OS, collector.Arch = "linux", "amd64"
+			checkMessages(t, collector, want)
+		})
+	}
+}
+
+func checkMessages(t *testing.T, collector contract.Collector, want string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	collector := contract.Collector{Version: version, OS: "linux", Arch: "amd64"}
 	var accepted contract.Snapshot
 	inventory := &snapshot.Loop{
 		Builder: snapshot.Builder{
@@ -97,6 +111,9 @@ func TestHeartbeatIncludesLastSnapshotID(t *testing.T) {
 		Logger: log.New(io.Discard, "", 0),
 	}
 	inventory.Run(ctx, nil)
+	if accepted.Collector.Version != want || accepted.SchemaVersion != "0.1.0" {
+		t.Errorf("inventory collector %q, schema %q", accepted.Collector.Version, accepted.SchemaVersion)
+	}
 	if accepted.SnapshotID == "" {
 		t.Fatal("no snapshot was accepted")
 	}
@@ -108,6 +125,9 @@ func TestHeartbeatIncludesLastSnapshotID(t *testing.T) {
 		var heartbeat contract.Heartbeat
 		if err := json.Unmarshal(body, &heartbeat); err != nil {
 			t.Fatal(err)
+		}
+		if heartbeat.Collector.Version != want || heartbeat.SchemaVersion != "0.1.0" {
+			t.Errorf("heartbeat collector %q, schema %q", heartbeat.Collector.Version, heartbeat.SchemaVersion)
 		}
 		id := heartbeat.LastSnapshotID
 		if !id.Present || id.Value == nil || *id.Value != accepted.SnapshotID {

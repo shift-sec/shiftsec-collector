@@ -20,10 +20,13 @@ import (
 	"github.com/shift-sec/shiftsec-collector/internal/transport"
 )
 
-const (
-	version           = "0.1.0-dev"
-	heartbeatInterval = 10 * time.Minute
-)
+const heartbeatInterval = 10 * time.Minute
+
+var version = "0.1.0-dev"
+
+func collectorMetadata() contract.Collector {
+	return contract.Collector{Version: version, OS: runtime.GOOS, Arch: runtime.GOARCH}
+}
 
 func main() {
 	client, err := clientFromEnv()
@@ -34,7 +37,7 @@ func main() {
 	defer stop()
 	ticker := time.NewTicker(heartbeatInterval)
 	defer ticker.Stop()
-	collector := contract.Collector{Version: version, OS: runtime.GOOS, Arch: runtime.GOARCH}
+	collector := collectorMetadata()
 	engine := docker.NewClient()
 	inventory := &snapshot.Loop{
 		Builder: snapshot.Builder{Collector: collector, Host: host.Collect, Inventory: engine.Inventory, Scan: sbom.Scan},
