@@ -30,7 +30,7 @@ jobs:
     name: Validate candidate
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: read
@@ -126,6 +126,41 @@ jobs:
           for arch in amd64 arm64; do
             CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build ./...
           done
+
+      - name: Enable arm64 emulation
+        uses: docker/setup-qemu-action@29109295f81e9208d7d86ff1c6c12d2833863392 # v3
+        with:
+          platforms: arm64
+
+      - name: Build and verify release packages on Ubuntu and Debian
+        working-directory: candidate
+        env:
+          CANDIDATE_SHA: ${{ steps.prepare.outputs.sha }}
+        run: |
+          go run ./packaging 0.1.0 dist
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -o "$RUNNER_TEMP/check-$arch" ./packaging/check
+            for image in ubuntu:24.04 debian:12; do
+              docker run --rm --network none --platform "linux/$arch" --hostname collector-test \
+                -v "$PWD/dist:/packages:ro" -w /packages \
+                -v "$RUNNER_TEMP/check-$arch:/check:ro" \
+                -v "$PWD/packaging/check/install.sh:/install.sh:ro" \
+                "$image" bash /install.sh 0.1.0 "$arch" "$image" "$CANDIDATE_SHA"
+            done
+          done
+          cd dist
+          sha256sum --check --strict SHA256SUMS
+
+      - name: Retain verified packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verified-packages-${{ steps.prepare.outputs.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            candidate/dist/shiftsec-collector_0.1.0_amd64.deb
+            candidate/dist/shiftsec-collector_0.1.0_arm64.deb
+            candidate/dist/SHA256SUMS
 
   publish:
     name: Publish candidate result
