@@ -33,9 +33,11 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
       pull-requests: read
     outputs:
       sha: ${{ steps.prepare.outputs.sha }}
+      requested: ${{ steps.request.outputs.requested }}
     steps:
       - name: Resolve candidate SHA
         id: prepare
@@ -67,6 +69,7 @@ jobs:
         with:
           ref: ${{ steps.prepare.outputs.sha }}
           persist-credentials: false
+          fetch-depth: 0
           path: candidate
 
       - name: Lint workflows
@@ -90,6 +93,27 @@ jobs:
         with:
           go-version-file: candidate/go.mod
           cache: false
+
+      - name: Detect a new release declaration
+        id: request
+        working-directory: candidate
+        env:
+          BEFORE: ${{ github.event.before }}
+          FORCED: ${{ github.event.forced }}
+        run: |
+          file=releases/0.1.0.json
+          if [[ -e "$file" ]]; then
+            [[ -f "$file" && ! -L "$file" ]]
+            go run ./release validate
+          fi
+          if [[ "$GITHUB_EVENT_NAME" != push ]]; then exit 0; fi
+          if [[ "$FORCED" != false || "$BEFORE" =~ ^0+$ ]]; then exit 0; fi
+          git merge-base --is-ancestor "$BEFORE" "$GITHUB_SHA"
+          change=$(git diff --no-renames --name-status "$BEFORE" "$GITHUB_SHA" -- "$file")
+          if [[ -z "$change" ]]; then exit 0; fi
+          [[ "$change" == $'A\t'"$file" ]]
+          [[ "$(git diff --name-only "$BEFORE" "$GITHUB_SHA")" == "$file" ]]
+          echo 'requested=true' >> "$GITHUB_OUTPUT"
 
       - name: Check formatting and run go vet
         if: steps.module.outputs.present == 'true'
@@ -151,20 +175,82 @@ jobs:
           cd dist
           sha256sum --check --strict SHA256SUMS
 
-      - name: Retain verified packages
+      - name: Assemble verified release files
+        id: bundle
+        working-directory: candidate
+        env:
+          SOURCE: ${{ steps.prepare.outputs.sha }}
+        run: |
+          git diff --exit-code HEAD -- CHANGELOG.md FIELD_GUIDE.md packaging/README.md contract/0.1.0/
+          metadata=$(go run ./release assemble)
+          echo "metadata=$metadata" >> "$GITHUB_OUTPUT"
+
+      - name: Retain immutable candidate
+        id: archive
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: verified-packages-${{ steps.prepare.outputs.sha }}-${{ github.run_attempt }}
+          name: candidate-${{ steps.prepare.outputs.sha }}-${{ github.run_attempt }}
           if-no-files-found: error
           compression-level: 0
-          path: |
-            candidate/dist/shiftsec-collector_0.1.0_amd64.deb
-            candidate/dist/shiftsec-collector_0.1.0_arm64.deb
-            candidate/dist/SHA256SUMS
+          path: bundle/
+
+      - name: Verify retained candidate
+        if: github.event_name == 'push'
+        working-directory: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ steps.prepare.outputs.sha }}
+          ARTIFACT: ${{ steps.archive.outputs.artifact-id }}
+          DIGEST: ${{ steps.archive.outputs.artifact-digest }}
+          METADATA: ${{ steps.bundle.outputs.metadata }}
+        run: go run ./release accept
+
+  release:
+    name: Publish approved candidate
+    needs: test
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'shift-sec/shiftsec-collector' && needs.test.outputs.requested == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go run ./release publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ADDED: ${{ needs.test.outputs.requested }}
+
+  public:
+    name: Verify anonymous release downloads
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go run ./release public
 
   publish:
     name: Publish candidate result
-    needs: test
+    needs: [test, release, public]
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' && needs.test.outputs.sha != '' &&
       (needs.test.result == 'success' || needs.test.result == 'failure')
@@ -179,7 +265,11 @@ jobs:
         env:
           PR_NUMBER: ${{ inputs.pr }}
           CANDIDATE_SHA: ${{ needs.test.outputs.sha }}
-          CONCLUSION: ${{ needs.test.result }}
+          CONCLUSION: >-
+            ${{ needs.test.result == 'success' &&
+            (needs.test.outputs.requested != 'true' ||
+            (needs.release.result == 'success' && needs.public.result == 'success')) &&
+            'success' || 'failure' }}
         with:
           script: |
             const { PR_NUMBER, CANDIDATE_SHA, CONCLUSION } = process.env;
